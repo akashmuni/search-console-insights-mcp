@@ -23,21 +23,34 @@ Most Search Console servers pass raw rows to the model and leave the maths to it
 Needs Node.js 20 or newer.
 
 1. In [Google Cloud](https://console.cloud.google.com/), create a project and enable the **Google Search Console API**.
-2. Create a **service account** and download its JSON key. Keep the file private.
-3. In Search Console, open **Settings, Users and permissions** and add the service account's email as a **Restricted** user.
-4. Add the server to your MCP client:
+2. Under **Google Auth Platform**, set up the consent screen. If you leave the app in **Testing**, add yourself as a test user; Google then ends each sign-in after seven days.
+3. Under **Clients**, create a client with type **Desktop app** and download its JSON file. Keep it private.
+4. Sign in with the Google account that can see your property:
+
+```bash
+npx -y search-console-insights-mcp login /path/to/oauth-client.json
+```
+
+5. Add the server to your MCP client:
 
 ```json
 {
   "mcpServers": {
     "search-console": {
       "command": "npx",
-      "args": ["-y", "search-console-insights-mcp"],
-      "env": { "GOOGLE_APPLICATION_CREDENTIALS": "/full/path/to/key.json" }
+      "args": ["-y", "search-console-insights-mcp"]
     }
   }
 }
 ```
+
+The sign-in is saved in `~/.config/search-console-insights-mcp/credentials.json`, readable only by you. To remove access, delete that file and remove the app from your [Google account](https://myaccount.google.com/connections).
+
+### Using a service account instead
+
+Add its email to the property as a **Restricted** user, then set `GOOGLE_APPLICATION_CREDENTIALS` to the full path of its JSON key in your MCP client's `env`. This takes priority over a saved sign-in.
+
+If Search Console says "Failed to add user: email not found", you have hit a problem [reported by many people](https://discuss.google.dev/t/problem-with-new-service-accounts/362176) with newly created service accounts. Use the sign-in above.
 
 Then ask: "Which of my pages lost clicks this month, and why?"
 

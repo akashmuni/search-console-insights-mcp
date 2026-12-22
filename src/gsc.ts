@@ -1,6 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import type { Row } from "./analysis.js";
 import type { Range } from "./dates.js";
+import { keyFile, SCOPE } from "./login.js";
 
 export interface QueryOptions extends Range {
   dimensions: string[];
@@ -18,7 +19,7 @@ export interface Gsc {
 const PAGE = 25_000;
 
 /** Read-only client. The only scope requested is webmasters.readonly, so the server cannot change a property. */
-export function createGsc(auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/webmasters.readonly"] })): Gsc {
+export function createGsc(auth = new GoogleAuth({ scopes: [SCOPE], keyFile: keyFile() })): Gsc {
   async function call<T>(url: string, body?: unknown): Promise<T> {
     let token: string | null | undefined;
     try {
