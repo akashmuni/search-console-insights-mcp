@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cause, compare, competingPages, fallingPages, nearMisses, proposeFixes, totals, type Row } from "../src/analysis.js";
+import { movers, cause, compare, competingPages, fallingPages, nearMisses, proposeFixes, totals, type Row } from "../src/analysis.js";
 import { periods } from "../src/dates.js";
 
 const row = (keys: string[], clicks: number, impressions: number, position: number): Row => ({ keys, clicks, impressions, position, ctr: impressions ? clicks / impressions : 0 });
@@ -43,4 +43,11 @@ describe("proposals", () => {
     expect(p.every((x) => x.status === "needs your approval" && x.evidence.length > 0)).toBe(true);
   });
   it("proposes nothing when nothing is wrong", () => expect(proposeFixes(change, [row(["fine"], 40, 400, 3)], [])).toEqual([]));
+});
+
+it("reports impression gains when clicks did not move", () => {
+  const row = (key: string, clicks: number, impressions: number) => ({ keys: [key], clicks, impressions, ctr: 0, position: 5 });
+  const m = movers(compare([row("a", 0, 90), row("b", 3, 10), row("c", 0, 1)], [row("a", 0, 10), row("b", 1, 50), row("c", 0, 9)]), 5);
+  expect(m.gains.map((c) => c.key)).toEqual(["b", "a"]);
+  expect(m.losses.map((c) => c.key)).toEqual(["c"]);
 });

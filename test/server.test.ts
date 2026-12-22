@@ -11,10 +11,12 @@ const gsc: Gsc = {
     if (site !== "sc-domain:example.com") throw new Error("Search Console returned 403: no access");
     const now = o.endDate === "2026-12-19";
     if (o.dimensions.join() === "page") return { truncated: false, rows: [r(["https://example.com/a"], now ? 10 : 50, 500, now ? 9 : 4)] };
+    if (o.dimensions.join() === "query") return { truncated: false, rows: [r(["aaa"], 0, 1, 80), r(["zzz"], 0, 90, 5.4146), r(["mmm"], 2, 3, 3)] };
+    if (o.dimensions.join() === "date") return { truncated: false, rows: [r(["2026-12-19"], 5, 9, 2), r(["2026-12-18"], 0, 1, 2)] };
     return { truncated: false, rows: [] };
   },
   inspect: async () => ({}),
-  sitemaps: async () => ({}),
+  sitemaps: async () => [],
 };
 const client = new Client({ name: "test", version: "1" });
 beforeAll(async () => {
@@ -39,3 +41,12 @@ it("finds a falling page through the protocol", async () => {
 it("passes Google's error to the assistant instead of crashing", async () =>
   expect(await call("find_near_misses", { site: "sc-domain:other.com" })).toEqual({ error: true, text: "Search Console returned 403: no access" }));
 it("rejects bad input", async () => expect((await call("query_performance", { site: "sc-domain:example.com", days: 1 })).error).toBe(true));
+
+it("puts the biggest rows first, not alphabetical ones, and keeps dates in order", async () => {
+  const q = async (dimensions: string[], limit: number) => JSON.parse((await call("query_performance", { site: "sc-domain:example.com", dimensions, limit })).text);
+  const top = await q(["query"], 2);
+  expect(top.rows.map((x: { keys: string[] }) => x.keys[0])).toEqual(["mmm", "zzz"]);
+  expect(top).toMatchObject({ found: 3, showing: 2 });
+  expect(top.rows[1].position).toBe(5.4);
+  expect((await q(["date"], 5)).rows[0].keys).toEqual(["2026-12-18"]);
+});

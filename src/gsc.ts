@@ -1,7 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import type { Row } from "./analysis.js";
 import type { Range } from "./dates.js";
-import { keyFile, SCOPE } from "./login.js";
+import { SCOPE } from "./login.js";
 
 export interface QueryOptions extends Range {
   dimensions: string[];
@@ -13,13 +13,13 @@ export interface Gsc {
   sites(): Promise<{ siteUrl: string; permissionLevel: string }[]>;
   query(site: string, o: QueryOptions): Promise<{ rows: Row[]; truncated: boolean }>;
   inspect(site: string, url: string): Promise<unknown>;
-  sitemaps(site: string): Promise<unknown>;
+  sitemaps(site: string): Promise<unknown[]>;
 }
 
 const PAGE = 25_000;
 
 /** Read-only client. The only scope requested is webmasters.readonly, so the server cannot change a property. */
-export function createGsc(auth = new GoogleAuth({ scopes: [SCOPE], keyFile: keyFile() })): Gsc {
+export function createGsc(auth = new GoogleAuth({ scopes: [SCOPE] })): Gsc {
   async function call<T>(url: string, body?: unknown): Promise<T> {
     let token: string | null | undefined;
     try {
@@ -65,6 +65,10 @@ export function createGsc(auth = new GoogleAuth({ scopes: [SCOPE], keyFile: keyF
       return { rows, truncated: true };
     },
     inspect: (site, url) => call("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { inspectionUrl: url, siteUrl: site }),
-    sitemaps: (site) => call(`${at(site)}/sitemaps`),
+    async sitemaps(site) {
+      // Drops "indexed": Google stopped filling it in, so it reads 0 even when pages are indexed.
+      const { sitemap = [] } = await call<{ sitemap?: { contents?: { type: string; submitted: string }[] }[] }>(`${at(site)}/sitemaps`);
+      return sitemap.map((s) => ({ ...s, contents: s.contents?.map(({ type, submitted }) => ({ type, submitted })) }));
+    },
   };
 }

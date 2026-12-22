@@ -18,11 +18,17 @@ export function totals(rows: Row[]): Totals {
   };
 }
 
+/** Biggest first. Google returns rows with equal clicks alphabetically, which hides the ones that matter on small sites. */
+export function ranked(rows: Row[]): Row[] {
+  return [...rows].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions || a.position - b.position)
+    .map((r) => ({ ...r, ctr: Math.round(r.ctr * 10_000) / 10_000, position: r1(r.position) }));
+}
+
 export type Cause = "ranking" | "demand" | "click-through" | "gone" | "mixed";
 export interface Change {
   key: string;
   clicks: { now: number; before: number; change: number; changePct: number | null };
-  impressions: { now: number; before: number; changePct: number | null };
+  impressions: { now: number; before: number; change: number; changePct: number | null };
   position: { now: number | null; before: number | null };
 }
 
@@ -34,10 +40,17 @@ export function compare(current: Row[], previous: Row[]): Change[] {
     return {
       key,
       clicks: { now: n?.clicks ?? 0, before: b?.clicks ?? 0, change: (n?.clicks ?? 0) - (b?.clicks ?? 0), changePct: pct(n?.clicks ?? 0, b?.clicks ?? 0) },
-      impressions: { now: n?.impressions ?? 0, before: b?.impressions ?? 0, changePct: pct(n?.impressions ?? 0, b?.impressions ?? 0) },
+      impressions: { now: n?.impressions ?? 0, before: b?.impressions ?? 0, change: (n?.impressions ?? 0) - (b?.impressions ?? 0), changePct: pct(n?.impressions ?? 0, b?.impressions ?? 0) },
       position: { now: n ? r1(n.position) : null, before: b ? r1(b.position) : null },
     };
   });
+}
+
+/** Click changes come first; impressions decide when clicks did not move. */
+export function movers(changes: Change[], n: number) {
+  const size = (c: Change) => c.clicks.change || c.impressions.change;
+  const order = (a: Change, b: Change) => Math.abs(b.clicks.change) - Math.abs(a.clicks.change) || Math.abs(b.impressions.change) - Math.abs(a.impressions.change);
+  return { gains: changes.filter((c) => size(c) > 0).sort(order).slice(0, n), losses: changes.filter((c) => size(c) < 0).sort(order).slice(0, n) };
 }
 
 /** The likeliest reason a page lost clicks, from which of the three inputs moved. */

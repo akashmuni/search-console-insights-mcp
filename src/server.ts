@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { compare, competingPages, fallingPages, nearMisses, proposeFixes, totals } from "./analysis.js";
+import { compare, competingPages, fallingPages, movers, nearMisses, proposeFixes, ranked, totals } from "./analysis.js";
 import { periods } from "./dates.js";
 import type { Gsc } from "./gsc.js";
 
@@ -31,13 +31,16 @@ export function createServer(gsc: Gsc, now: () => Date = () => new Date()) {
     annotations,
   }, (a) => run(async () => {
     const { current } = periods(a.days, now());
-    const r = await gsc.query(a.site, { ...current, dimensions: a.dimensions, page: a.page, query: a.query, maxRows: a.limit });
-    return { period: current, rows: r.rows, moreRowsExist: r.truncated, ...(a.dimensions.includes("query") ? { note: HIDDEN } : {}) };
+    const r = await gsc.query(a.site, { ...current, dimensions: a.dimensions, page: a.page, query: a.query });
+    const byDate = a.dimensions.includes("date");
+    const rows = ranked(r.rows);
+    if (byDate) rows.sort((x, y) => x.keys.join().localeCompare(y.keys.join()));
+    return { period: current, found: rows.length, showing: Math.min(a.limit, rows.length), order: byDate ? "date" : "clicks, then impressions", rows: rows.slice(0, a.limit), partialData: r.truncated, ...(a.dimensions.includes("query") ? { note: HIDDEN } : {}) };
   }));
 
   server.registerTool("compare_periods", {
     title: "Compare periods",
-    description: "Compare the latest period with the equal period before it: site totals, plus the biggest click gains and losses by page or query.",
+    description: "Compare the latest period with the equal period before it: site totals, plus the biggest gains and losses by page or query. Ranked by clicks, then by impressions where clicks did not move.",
     inputSchema: { site, days, limit, by: z.enum(["page", "query"]).default("page") },
     annotations,
   }, (a) => run(async () => {
@@ -46,8 +49,8 @@ export function createServer(gsc: Gsc, now: () => Date = () => new Date()) {
       gsc.query(a.site, { ...p.current, dimensions: ["date"] }), gsc.query(a.site, { ...p.previous, dimensions: ["date"] }),
       gsc.query(a.site, { ...p.current, dimensions: [a.by] }), gsc.query(a.site, { ...p.previous, dimensions: [a.by] }),
     ]);
-    const c = compare(cur.rows, prev.rows).sort((x, y) => y.clicks.change - x.clicks.change);
-    return { periods: p, totals: { now: totals(totalNow.rows), before: totals(totalBefore.rows) }, gains: c.filter((x) => x.clicks.change > 0).slice(0, a.limit), losses: c.filter((x) => x.clicks.change < 0).reverse().slice(0, a.limit), partialData: cur.truncated || prev.truncated, ...(a.by === "query" ? { note: HIDDEN } : {}) };
+    const c = compare(cur.rows, prev.rows);
+    return { periods: p, totals: { now: totals(totalNow.rows), before: totals(totalBefore.rows) }, ...movers(c, a.limit), partialData: cur.truncated || prev.truncated, ...(a.by === "query" ? { note: HIDDEN } : {}) };
   }));
 
   server.registerTool("find_falling_pages", {
@@ -98,10 +101,10 @@ export function createServer(gsc: Gsc, now: () => Date = () => new Date()) {
     if (!change) return { page: a.page, proposals: [], note: "Search Console has no data for this exact URL in either period. Check the spelling, trailing slash and property." };
     const competing = competingPages(all.rows, { minImpressions: 20, minSharePct: 10 }).filter((c) => c.pages.some((x) => x.page === a.page));
     const proposals = proposeFixes(change, [...queries.rows].sort((x, y) => y.impressions - x.impressions), competing);
-    return { page: a.page, periods: p, change, proposals, partialData: all.truncated, ...(proposals.length ? {} : { note: "No proposal: the data shows no clear problem, or there is too little of it." }) };
+    return { page: a.page, periods: p, change, proposals, partialData: all.truncated, ...(proposals.length ? (Math.max(change.impressions.now, change.impressions.before) < 100 ? { note: "Weak evidence: under 100 impressions in each period, so small shifts may be chance." } : {}) : { note: "No proposal: the data shows no clear problem, or there is too little of it." }) };
   }));
 
   server.registerTool("inspect_url", { title: "Inspect URL", description: "Google's index status for one URL: coverage, canonical, last crawl and robots state.", inputSchema: { site, url: z.string().url() }, annotations }, (a) => run(() => gsc.inspect(a.site, a.url)));
-  server.registerTool("list_sitemaps", { title: "List sitemaps", description: "Sitemaps submitted for a property, with last read time, warnings and errors.", inputSchema: { site }, annotations }, (a) => run(() => gsc.sitemaps(a.site)));
+  server.registerTool("list_sitemaps", { title: "List sitemaps", description: "Sitemaps submitted for a property, with last read time, warnings and errors.", inputSchema: { site }, annotations }, (a) => run(async () => ({ sitemaps: await gsc.sitemaps(a.site), note: "Google no longer reports indexed counts per sitemap. Use inspect_url to check a page." })));
   return server;
 }
