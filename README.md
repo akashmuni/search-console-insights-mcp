@@ -2,6 +2,8 @@
 
 <img src="assets/logo.png" alt="" width="96">
 
+[![Search Console Insights MCP on Glama](https://glama.ai/mcp/servers/akashmuni/search-console-insights-mcp/badges/score.svg)](https://glama.ai/mcp/servers/akashmuni/search-console-insights-mcp)
+
 Ask Claude, Cursor or any MCP client what is going wrong in Google Search Console, and get an answer with the rows behind it.
 
 It is deliberately small: ten tools, tested calculations, and fix proposals that cite their evidence. When the data is too thin to support a fix, it says so instead of guessing.
