@@ -1,10 +1,14 @@
 # Search Console Insights MCP
 
+<img src="assets/logo.png" alt="" width="96">
+
 Ask Claude, Cursor or any MCP client what is going wrong in Google Search Console, and get an answer with the rows behind it.
 
 It is deliberately small: ten tools, tested calculations, and fix proposals that cite their evidence. When the data is too thin to support a fix, it says so instead of guessing.
 
 **Read-only.** It asks Google for the `webmasters.readonly` scope only, so it cannot change your property. Fixes are returned as proposals for you to approve.
+
+![Example answer explaining why a page lost clicks, with two proposed fixes. The numbers are made up.](assets/example.png)
 
 ## Tools
 
