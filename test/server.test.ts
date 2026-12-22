@@ -9,6 +9,7 @@ const gsc: Gsc = {
   sites: async () => [{ siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" }],
   query: async (site, o) => {
     if (site !== "sc-domain:example.com") throw new Error("Search Console returned 403: no access");
+    if (o.aiOnly) return { truncated: false, rows: [{ keys: [o.dimensions[0] === "date" ? o.endDate : "https://example.com/a"], clicks: 0, impressions: 4, ctr: 0 } as never] };
     const now = o.endDate === "2026-12-19";
     if (o.dimensions.join() === "page") return { truncated: false, rows: [r(["https://example.com/a"], now ? 10 : 50, 500, now ? 9 : 4)] };
     if (o.dimensions.join() === "query") return { truncated: false, rows: [r(["aaa"], 0, 1, 80), r(["zzz"], 0, 90, 5.4146), r(["mmm"], 2, 3, 3)] };
@@ -31,7 +32,7 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
 
 it("marks every tool read-only", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(9);
+  expect(tools).toHaveLength(10);
   expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
 });
 it("finds a falling page through the protocol", async () => {
@@ -49,4 +50,13 @@ it("puts the biggest rows first, not alphabetical ones, and keeps dates in order
   expect(top).toMatchObject({ found: 3, showing: 2 });
   expect(top.rows[1].position).toBe(5.4);
   expect((await q(["date"], 5)).rows[0].keys).toEqual(["2026-12-18"]);
+});
+
+it("reports AI search without inventing a position, and warns before the data starts", async () => {
+  const ask = async (days: number) => JSON.parse((await call("ai_search_performance", { site: "sc-domain:example.com", days })).text);
+  const j = await ask(28);
+  expect(j).toMatchObject({ ai: { now: { impressions: 4 } }, allSearch: { impressions: 10 }, aiShareOfImpressionsPercent: 40 });
+  expect(j.results[0]).toEqual({ page: "https://example.com/a", clicks: 0, impressions: 4, ctrPercent: 0 });
+  expect(j.note).toBeUndefined();
+  expect((await ask(120)).note).toContain("2026-05-18");
 });

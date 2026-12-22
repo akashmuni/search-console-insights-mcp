@@ -1,6 +1,7 @@
 {
   "name": "search-console-insights-mcp",
   "version": "0.1.0",
+  "mcpName": "io.github.akashmuni/search-console-insights-mcp",
   "description": "MCP server that analyses Google Search Console data: falling pages, competing pages, near-miss queries and fix proposals. Read-only.",
   "type": "module",
   "bin": {
@@ -16,19 +17,28 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "keywords": [
     "mcp",
     "model-context-protocol",
     "google-search-console",
     "seo",
-    "cannibalisation"
+    "cannibalisation",
+    "ai-overviews",
+    "claude"
   ],
   "author": "Akash Muni (https://akashmuni.com)",
   "license": "MIT",
+  "homepage": "https://akashmuni.com/tools/search-console-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akashmuni/search-console-insights-mcp.git"
+  },
+  "bugs": "https://github.com/akashmuni/search-console-insights-mcp/issues",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "google-auth-library": "^11.4.1",

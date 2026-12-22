@@ -2,7 +2,7 @@
 
 Ask Claude, Cursor or any MCP client what is going wrong in Google Search Console, and get an answer with the rows behind it.
 
-Most Search Console servers pass raw rows to the model and leave the maths to it. This one does the analysis in tested code, then hands over the result.
+It is deliberately small: ten tools, tested calculations, and fix proposals that cite their evidence. When the data is too thin to support a fix, it says so instead of guessing.
 
 **Read-only.** It asks Google for the `webmasters.readonly` scope only, so it cannot change your property. Fixes are returned as proposals for you to approve.
 
@@ -16,6 +16,7 @@ Most Search Console servers pass raw rows to the model and leave the maths to it
 | `propose_fixes` | What should I change on this page, and why? |
 | `compare_periods` | What changed since the previous period? |
 | `query_performance` | Clicks, impressions, CTR and position by any dimension |
+| `ai_search_performance` | How often do I appear in AI Overviews and AI Mode? |
 | `inspect_url`, `list_sitemaps`, `list_sites` | Index status, sitemaps and properties |
 
 ## Set up
@@ -28,7 +29,7 @@ Needs Node.js 20 or newer.
 4. Sign in with the Google account that can see your property:
 
 ```bash
-npx -y search-console-insights-mcp login /path/to/oauth-client.json
+npx -y github:akashmuni/search-console-insights-mcp login /path/to/oauth-client.json
 ```
 
 5. Add the server to your MCP client:
@@ -38,7 +39,7 @@ npx -y search-console-insights-mcp login /path/to/oauth-client.json
   "mcpServers": {
     "search-console": {
       "command": "npx",
-      "args": ["-y", "search-console-insights-mcp"]
+      "args": ["-y", "github:akashmuni/search-console-insights-mcp"]
     }
   }
 }
@@ -60,7 +61,12 @@ Then ask: "Which of my pages lost clicks this month, and why?"
 - Google hides rare queries, so query rows add up to less than the site totals.
 - Causes are inferred from which numbers moved. Seasonal demand can look like a fall.
 - Two pages sharing a query is only a problem when they serve the same need.
+- AI data starts on 18 May 2026. Google does not share queries or positions for it.
 - Reads up to 50,000 rows per request and says so when there is more.
+
+## Privacy
+
+The server runs on your computer and talks only to Google. It has no telemetry and stores nothing except your sign-in. What it returns goes to the AI assistant you connect it to, so that assistant's privacy terms apply.
 
 ## Development
 

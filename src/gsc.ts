@@ -8,6 +8,8 @@ export interface QueryOptions extends Range {
   page?: string;
   query?: string;
   maxRows?: number;
+  /** Only results shown inside AI Overviews, AI Mode and similar. Google returns no position and no queries for these. */
+  aiOnly?: boolean;
 }
 export interface Gsc {
   sites(): Promise<{ siteUrl: string; permissionLevel: string }[]>;
@@ -57,6 +59,7 @@ export function createGsc(auth = new GoogleAuth({ scopes: [SCOPE] })): Gsc {
         const rowLimit = Math.min(PAGE, max - rows.length);
         const { rows: got = [] } = await call<{ rows?: Row[] }>(`${at(site)}/searchAnalytics/query`, {
           startDate: o.startDate, endDate: o.endDate, dimensions: o.dimensions, rowLimit, startRow: rows.length,
+          ...(o.aiOnly ? { type: "web", scope: "generativeAi" } : {}),
           ...(filters.length ? { dimensionFilterGroups: [{ filters }] } : {}),
         });
         rows.push(...got.map((r) => ({ ...r, keys: r.keys ?? [] })));

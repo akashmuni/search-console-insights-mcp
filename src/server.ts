@@ -8,6 +8,7 @@ const site = z.string().min(1).describe('Property exactly as list_sites returns 
 const days = z.number().int().min(7).max(240).default(28).describe("Length of the period in days. Comparisons use the equal period before it.");
 const limit = z.number().int().min(1).max(100).default(20).describe("Most results to return");
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+const AI_DATA_FROM = "2026-05-18";
 const HIDDEN = "Google hides rare queries for privacy, so query rows add up to less than the site totals.";
 
 export function createServer(gsc: Gsc, now: () => Date = () => new Date()) {
@@ -36,6 +37,30 @@ export function createServer(gsc: Gsc, now: () => Date = () => new Date()) {
     const rows = ranked(r.rows);
     if (byDate) rows.sort((x, y) => x.keys.join().localeCompare(y.keys.join()));
     return { period: current, found: rows.length, showing: Math.min(a.limit, rows.length), order: byDate ? "date" : "clicks, then impressions", rows: rows.slice(0, a.limit), partialData: r.truncated, ...(a.dimensions.includes("query") ? { note: HIDDEN } : {}) };
+  }));
+
+  server.registerTool("ai_search_performance", {
+    title: "AI search performance",
+    description: "How often the site appears in Google's AI features in web search (AI Overviews and AI Mode): clicks, impressions and CTR, the change since the previous period, and AI's share of all search impressions. Google does not report queries or positions for these.",
+    inputSchema: { site, days, limit, by: z.enum(["page", "country", "device", "date"]).default("page") },
+    annotations,
+  }, (a) => run(async () => {
+    const p = periods(a.days, now());
+    const [ai, before, rows, all] = await Promise.all([
+      gsc.query(a.site, { ...p.current, dimensions: ["date"], aiOnly: true }), gsc.query(a.site, { ...p.previous, dimensions: ["date"], aiOnly: true }),
+      gsc.query(a.site, { ...p.current, dimensions: [a.by], aiOnly: true }), gsc.query(a.site, { ...p.current, dimensions: ["date"] }),
+    ]);
+    const sum = (x: { rows: { clicks: number; impressions: number }[] }) => x.rows.reduce((t, r) => ({ clicks: t.clicks + r.clicks, impressions: t.impressions + r.impressions }), { clicks: 0, impressions: 0 });
+    const current = sum(ai), overall = sum(all);
+    const results = rows.rows
+      .map(({ keys, clicks, impressions }) => ({ [a.by]: keys[0], clicks, impressions, ctrPercent: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0 }))
+      .sort((x, y) => (a.by === "date" ? String(x.date).localeCompare(String(y.date)) : y.clicks - x.clicks || y.impressions - x.impressions));
+    return {
+      periods: p, ai: { now: current, before: sum(before) }, allSearch: overall,
+      aiShareOfImpressionsPercent: overall.impressions ? Math.round((current.impressions / overall.impressions) * 1000) / 10 : null,
+      ...list(results, a.limit), partialData: rows.truncated,
+      ...(p.previous.startDate < AI_DATA_FROM ? { note: `Google's AI data starts on ${AI_DATA_FROM}, so the earlier part of this range is missing and the change is not a fair comparison.` } : {}),
+    };
   }));
 
   server.registerTool("compare_periods", {
