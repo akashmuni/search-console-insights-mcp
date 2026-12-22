@@ -24,7 +24,7 @@ export function createGsc(auth = new GoogleAuth({ scopes: ["https://www.googleap
     try {
       token = await auth.getAccessToken();
     } catch {
-      throw new Error("Not signed in to Google. Follow the 'Sign in' steps in the README, then restart the server.");
+      throw new Error("Not signed in to Google. Follow the 'Set up' steps in the README, then restart the server.");
     }
     const res = await fetch(url, {
       method: body ? "POST" : "GET",
