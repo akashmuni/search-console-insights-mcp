@@ -55,6 +55,7 @@ Then ask: "Which of my pages lost clicks this month, and why?"
 npm install
 npm test
 npm run build
+node --env-file=.env dist/index.js
 ```
 
 Built by [Akash Muni](https://akashmuni.com). MIT licence.
