@@ -35,7 +35,7 @@ Needs Node.js 20 or newer.
 4. Sign in with the Google account that can see your property:
 
 ```bash
-npx -y github:akashmuni/search-console-insights-mcp login /path/to/oauth-client.json
+npx -y search-console-insights-mcp login /path/to/oauth-client.json
 ```
 
 5. Add the server to your MCP client:
@@ -45,7 +45,7 @@ npx -y github:akashmuni/search-console-insights-mcp login /path/to/oauth-client.
   "mcpServers": {
     "search-console": {
       "command": "npx",
-      "args": ["-y", "github:akashmuni/search-console-insights-mcp"]
+      "args": ["-y", "search-console-insights-mcp"]
     }
   }
 }
